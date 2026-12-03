@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+- **The coverage floor of the tests follows the measured value:** it goes from 92 to 95 percent, so a drop in the coverage of the tests is caught by the CI.
+
 ## [0.2.1] - A Spot state that does not say whether it moves is no longer read as
 
 - **A Spot state that does not say whether it moves is no longer read as free:** `unknown_motion_is_idle` is now `false` by default (in the code and in `config/spot_session.json`), so a `RobotState` with neither posture nor velocity is not trusted. A configuration that sets it to `true` keeps the old reading.
