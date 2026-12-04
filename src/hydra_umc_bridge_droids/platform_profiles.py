@@ -19,13 +19,14 @@ import math
 from dataclasses import dataclass
 
 from .coordinator import DroidCoordinator, DroidDispatch
+from hydra_umc_bridge_droids.finite import is_finite
 
 _C = DroidCoordinator
 _POSTURE_AND_MOTION = frozenset({_C.WALK_TO, _C.RETURN_HOME, _C.HOLD_POSITION, _C.STAND, _C.SIT})
 
 
 def _finite(value: object) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and is_finite(value)
 
 
 @dataclass(frozen=True)

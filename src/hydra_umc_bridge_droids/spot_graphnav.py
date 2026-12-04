@@ -17,13 +17,13 @@ with a fake map. Nothing here has run against a real Spot.
 
 from __future__ import annotations
 
-import math
 import time
 from dataclasses import dataclass
 from typing import Callable, Protocol
 
 from .coordinator import DroidCoordinator, DroidDispatch
 from .spot_session import SpotSessionConfig
+from hydra_umc_bridge_droids.finite import is_finite
 
 
 class SpotGraphNavSink(Protocol):
@@ -79,7 +79,7 @@ class SpotGraphNav:
         if (
             not isinstance(command_timeout_s, (int, float))
             or isinstance(command_timeout_s, bool)
-            or not math.isfinite(command_timeout_s)
+            or not is_finite(command_timeout_s)
             or command_timeout_s <= 0
         ):
             return GraphNavResult(False, f"command_timeout_s must be a finite, positive number of seconds, got {command_timeout_s!r}")

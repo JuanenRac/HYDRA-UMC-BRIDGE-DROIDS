@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import Collection, Protocol
 
 from .coordinator import DroidCoordinator, DroidDispatch
+from hydra_umc_bridge_droids.finite import is_finite
 
 
 class SpotArmSink(Protocol):
@@ -37,7 +38,7 @@ class ArmResult:
 
 
 def _finite(value: object) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and is_finite(value)
 
 
 class SpotArmControl:

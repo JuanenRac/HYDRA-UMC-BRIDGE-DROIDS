@@ -49,6 +49,7 @@ from hydra_umc_sdk.bridge_contract import CellState, MachineState
 
 from .coordinator import DroidCoordinator, DroidDispatch
 from .platform_profiles import ForbiddenZone
+from hydra_umc_bridge_droids.finite import is_finite
 
 
 class SpotCommandBuilder(Protocol):
@@ -125,7 +126,7 @@ def bosdyn_speed_params(max_speed_mps: float, max_angular_rps: float = 1.0) -> o
 
 
 def _is_finite_number(value: object) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and is_finite(value)
 
 
 @dataclass(frozen=True)
