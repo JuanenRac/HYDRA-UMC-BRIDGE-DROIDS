@@ -17,13 +17,13 @@ here to a transport-agnostic (Wi-Fi/BT/4G-5G) action-trigger link instead.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-import math
 import os
 from typing import Mapping
 
 from hydra_umc_sdk.bridge_contract import BridgeJob, CellState, JobPhase, MachineState
 from hydra_umc_sdk.job_intake import IdempotencyStore, JobIntake
 from hydra_umc_sdk.phase_coordinator import PhaseCoordinator
+from hydra_umc_bridge_droids.finite import is_finite
 
 
 RETURN_HOME_FAULT = "RETURN_HOME_ROBOT_FAULT"
@@ -161,7 +161,7 @@ class DroidCoordinator:
         """Accept only finite numeric x/y targets at this safety boundary."""
 
         try:
-            return all(math.isfinite(float(parameters[name])) for name in ("x", "y"))
+            return all(is_finite(float(parameters[name])) for name in ("x", "y"))
         except (KeyError, TypeError, ValueError):
             return False
 

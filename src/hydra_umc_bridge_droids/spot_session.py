@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Callable, Mapping, Protocol
 
 from hydra_umc_sdk.bridge_contract import MachineState
+from hydra_umc_bridge_droids.finite import is_finite
 
 
 class SpotEstopHandle(Protocol):
@@ -101,7 +102,7 @@ class SpotSessionConfig:
 
 
 def _is_number(value: object) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and is_finite(value)
 
 
 def _positive(value: object) -> bool:
