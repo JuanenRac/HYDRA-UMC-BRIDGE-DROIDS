@@ -66,8 +66,8 @@ class PolicyConfig:
     confirmation_key_file: str = ""
     confirmation_max_ttl_s: float = 120.0
     confirmation_max_clock_skew_s: float = 5.0
-    # going home is forwarded whatever the machine state says (like return to launch in BRIDGE-UAV); false makes it go through the gate like any other action
-    return_home_always: bool = True
+    # false (the default): going home is a walk and goes through the gate like any other movement; true forwards it whatever the cell and the machine report
+    return_home_always: bool = False
 
 
 @dataclass(frozen=True)

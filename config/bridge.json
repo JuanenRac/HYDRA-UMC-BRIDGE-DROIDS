@@ -19,6 +19,6 @@
     "confirmation_key_file": "",
     "confirmation_max_ttl_s": 120.0,
     "confirmation_max_clock_skew_s": 5.0,
-    "return_home_always": true
+    "return_home_always": false
   }
 }

@@ -14,6 +14,9 @@ environment (`HYDRA_UMC_DROIDS_GLOBAL_STOP`) and its own file (`cut_on_global_st
 A message is applied only when its signature is valid, it has not expired, it is not from the future and its counter (`seq`) is not older than the last one applied
 (a replay of an old message is refused; the same message again changes nothing). An unsigned message, one of the old unsigned format (schema 1), one that is too large,
 unreadable or of another schema, or one that carries a value of the wrong type changes nothing; an unknown key is ignored.
+
+A message only ever TIGHTENS: it can switch the global stop and the cut on it on, require the confirmation and put going home back through the gate. The opposite values
+are ignored (and said in the log): switching a protection off needs the file or the environment of the host and a restart.
 """
 
 from __future__ import annotations
@@ -33,6 +36,8 @@ SETTINGS_TOPIC = "hydra/bridges/droids/settings"
 MAX_SETTINGS_BYTES = 4096
 KEY_ENVIRONMENT = "HYDRA_UMC_DROIDS_SETTINGS_KEY_FILE"
 SWITCHES = ("globalStop", "cutOnGlobalStop", "confirmationRequired", "returnHomeAlways")
+# the value of each switch that makes the bridge stricter: the only one a remote message may set
+STRICTER = {"globalStop": True, "cutOnGlobalStop": True, "confirmationRequired": True, "returnHomeAlways": False}
 SIGNED_SCHEMA = 2
 MAX_SKEW_MS = 5_000
 MAX_EXPIRES_MS = 300_000
@@ -58,10 +63,8 @@ class SettingsVerifier:
         self.last_reason = ""
 
     def remember(self, found: Mapping[str, object]) -> None:
-        """Keep what was just applied next to its counter."""
+        """Keep what was just applied next to its counter (the counter is kept even when nothing was applied, so the message cannot be replayed after a restart)."""
         values = {key: value for key, value in found.items() if isinstance(value, (bool, str))}
-        if not values:
-            return
         merged = {**self.remembered, **values}
         self.remembered = merged
         if self._state is not None:

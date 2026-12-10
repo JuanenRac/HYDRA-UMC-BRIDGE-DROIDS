@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The droid no longer walks home while the cell is not ready:** `policy.return_home_always` is now `false` by default (in the code and in `config/bridge.json`), so `COMPLETE` -> `RETURN_HOME` needs a `READY` cell and an `IDLE` or `READY` droid like every other movement. Set it to `true` to forward the way home whatever they report, as before. Tests with doubles; not run on a robot.
+
+- **The settings announced by the server can no longer switch a protection off:** `globalStop` and `cutOnGlobalStop` set to `false` are ignored and said in the log, like `confirmationRequired: false` and `returnHomeAlways: true` already were. Switching a protection off needs the configuration of the host and a restart.
+
 - **A number too large for a float is refused instead of failing with an overflow:** every check of a finite number now goes through one helper, and a test keeps `math.isfinite` from being called anywhere else in the package.
 
 - **The coverage floor of the tests follows the measured value:** it goes from 92 to 95 percent, so a drop in the coverage of the tests is caught by the CI.

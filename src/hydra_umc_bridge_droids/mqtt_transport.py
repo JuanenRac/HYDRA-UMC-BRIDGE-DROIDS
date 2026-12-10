@@ -40,7 +40,7 @@ from hydra_umc_sdk.global_stop import STATE_READY, GlobalStopGuard, GlobalStopSe
 
 from .coordinator import DroidCoordinator
 from .droid_policy import DroidPolicy
-from .remote_settings import SETTINGS_TOPIC, SettingsVerifier, parse_remote_settings, remote_settings_allowed
+from .remote_settings import SETTINGS_TOPIC, STRICTER, SettingsVerifier, parse_remote_settings, remote_settings_allowed
 from .spot_session import SpotSession
 
 TOPIC_PREFIX = "hydra/bridges/droids/"
@@ -109,39 +109,42 @@ class DroidMqttBridge:
     def _restore_remote_settings(self) -> None:
         """After a restart, apply again what the server had set that makes this bridge stricter; the rest waits for a current message."""
         assert self.settings_verifier is not None
-        stricter = {"globalStop": True, "cutOnGlobalStop": True, "confirmationRequired": True, "returnHomeAlways": False}
-        kept = {key: value for key, value in self.settings_verifier.remembered.items() if stricter.get(key) is value}
+        kept = {key: value for key, value in self.settings_verifier.remembered.items() if STRICTER.get(key) is value}
         if kept:
             self._apply_switches({key: bool(value) for key, value in kept.items()}, None)
             _LOG.info("remote settings of before the restart applied again: %s", ", ".join(f"{key}={value}" for key, value in sorted(kept.items())))
 
     def note_remote_settings(self, payload: bytes, client: object = None) -> dict[str, bool]:
-        """Apply the switches of a settings message and return what was applied ({} when the host does not allow remote settings or the message is not valid)."""
+        """Apply the switches of a settings message that tighten the bridge and return them ({} when the host does not allow remote settings, the message is not valid or it only asks to relax)."""
         if not self.remote_settings:
             return {}
         found = parse_remote_settings(payload, self.settings_verifier)
         if not found:
             return {}
-        self._apply_switches(found, client)
+        applied = {key: value for key, value in found.items() if STRICTER.get(key) is value}
+        relaxing = sorted(set(found) - set(applied))
+        if relaxing:
+            _LOG.warning("a remote setting cannot switch a protection off, ignored: %s (use the configuration of this host)", ", ".join(f"{key}={found[key]}" for key in relaxing))
+        if applied:
+            self._apply_switches(applied, client)
+            _LOG.info("remote settings applied: %s", ", ".join(f"{key}={value}" for key, value in sorted(applied.items())))
         if self.settings_verifier is not None:
-            self.settings_verifier.remember(found)
-        _LOG.info("remote settings applied: %s", ", ".join(f"{key}={value}" for key, value in sorted(found.items())))
-        return found
+            self.settings_verifier.remember(applied)
+        return applied
 
     def _apply_switches(self, found: dict[str, bool], client: object) -> None:
+        # every switch only TIGHTENS what the host's own configuration says: nothing here can turn a protection off
         session = self.session
-        if "cutOnGlobalStop" in found and session is not None:
-            session.config = dataclasses.replace(session.config, cut_on_global_stop=found["cutOnGlobalStop"])
-        # the policy switches only TIGHTEN what the host's own file says: the confirmation can be required but never waived, and going home can be put back through the gate but
-        # never taken out of it
+        if found.get("cutOnGlobalStop") is True and session is not None:
+            session.config = dataclasses.replace(session.config, cut_on_global_stop=True)
         if found.get("confirmationRequired") is True and self._policy is not None:
             self._policy.confirmation_required = True
         if found.get("returnHomeAlways") is False:
             self._coordinator.restrict_return_home()
-        if "globalStop" in found:
+        if found.get("globalStop") is True:
             settings = self.global_stop.settings
-            self.global_stop.settings = dataclasses.replace(settings, enabled=found["globalStop"])
-            if found["globalStop"] and client is not None:
+            self.global_stop.settings = dataclasses.replace(settings, enabled=True)
+            if client is not None:
                 client.subscribe(self.global_stop.topic, qos=1)  # type: ignore[attr-defined]
 
     # -- the global stop -------------------------------------------------

@@ -126,17 +126,19 @@ class ApplyTests(unittest.TestCase):
         self.assertTrue(session.config.cut_on_global_stop)
         self.assertIsNone(_on_connected(bridge))
 
-    def test_a_replayed_message_does_not_undo_a_newer_one(self):
-        bridge, session = make_bridge(remote=True)
-        self.assertEqual(bridge.note_remote_settings(message(seq=10, cutOnGlobalStop=False)), {"cutOnGlobalStop": False})
+    def test_a_replayed_message_is_not_applied(self):
+        bridge, session = make_bridge(remote=True, config=SpotSessionConfig(cut_on_global_stop=False))
+        self.assertEqual(bridge.note_remote_settings(message(seq=10, confirmationRequired=True)), {"confirmationRequired": True})
         self.assertEqual(bridge.note_remote_settings(message(seq=9, cutOnGlobalStop=True)), {})
         self.assertFalse(session.config.cut_on_global_stop)
 
-    def test_the_cut_follows_the_server(self):
-        bridge, session = make_bridge(remote=True)
-        self.assertEqual(bridge.note_remote_settings(message(cutOnGlobalStop=False)), {"cutOnGlobalStop": False})
-        self.assertFalse(session.config.cut_on_global_stop)
-        bridge.note_remote_settings(message(cutOnGlobalStop=True))
+    def test_the_server_can_switch_the_cut_on_but_never_off(self):
+        bridge, session = make_bridge(remote=True, config=SpotSessionConfig(cut_on_global_stop=False))
+        self.assertEqual(bridge.note_remote_settings(message(cutOnGlobalStop=True)), {"cutOnGlobalStop": True})
+        self.assertTrue(session.config.cut_on_global_stop)
+        with self.assertLogs(level="WARNING") as log:
+            self.assertEqual(bridge.note_remote_settings(message(cutOnGlobalStop=False)), {})
+        self.assertIn("cannot switch a protection off", "\n".join(log.output))
         self.assertTrue(session.config.cut_on_global_stop)
 
     def test_the_global_stop_is_switched_on_and_followed_at_once(self):
@@ -145,8 +147,8 @@ class ApplyTests(unittest.TestCase):
         bridge.note_remote_settings(message(globalStop=True), client)
         self.assertTrue(bridge.global_stop.enabled)
         self.assertEqual(client.subscribed, [(bridge.global_stop.topic, 1)])
-        bridge.note_remote_settings(message(globalStop=False), client)
-        self.assertFalse(bridge.global_stop.enabled)
+        self.assertEqual(bridge.note_remote_settings(message(globalStop=False), client), {})
+        self.assertTrue(bridge.global_stop.enabled)
 
     def test_an_invalid_message_leaves_everything_as_it_was(self):
         bridge, session = make_bridge(remote=True)
@@ -154,11 +156,11 @@ class ApplyTests(unittest.TestCase):
         self.assertTrue(session.config.cut_on_global_stop)
 
     def test_the_dispatcher_reads_the_settings_before_the_retained_check_and_only_when_allowed(self):
-        for remote, expected in ((True, False), (False, True)):
-            bridge, session = make_bridge(remote=remote)
+        for remote, expected in ((True, True), (False, False)):
+            bridge, session = make_bridge(remote=remote, config=SpotSessionConfig(cut_on_global_stop=False))
             dispatcher = MessageDispatcher(bridge)
             try:
-                dispatcher.on_message(FakeClient(), None, SimpleNamespace(topic=SETTINGS_TOPIC, payload=message(cutOnGlobalStop=False), retain=True))
+                dispatcher.on_message(FakeClient(), None, SimpleNamespace(topic=SETTINGS_TOPIC, payload=message(cutOnGlobalStop=True), retain=True))
             finally:
                 dispatcher.close(wait=False)
             self.assertEqual(session.config.cut_on_global_stop, expected)
@@ -179,7 +181,7 @@ class ApplyTests(unittest.TestCase):
         bridge, session = make_bridge(remote=True, global_stop=True, config=SpotSessionConfig(cut_on_global_stop=True))
         bridge.note_remote_settings(message(cutOnGlobalStop=False))
         bridge.note_global_stop(b'{"state":"SAFE_STOP"}')
-        self.assertTrue(session.ready)
+        self.assertFalse(session.ready)
 
 
 if __name__ == "__main__":

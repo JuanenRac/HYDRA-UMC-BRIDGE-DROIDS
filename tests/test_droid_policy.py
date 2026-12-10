@@ -39,13 +39,21 @@ def job(phase: JobPhase, key: str = "k1", params: dict | None = None) -> BridgeJ
 class ReturnHomeTests(unittest.TestCase):
     def test_going_home_is_forwarded_while_the_droid_still_reports_running(self) -> None:
         # after PLACE_OBJECT the robot reports RUNNING: home used to be blocked until it said IDLE
-        result = DroidCoordinator().dispatch(job(JobPhase.COMPLETE, params={}), CellState.READY, MachineState.RUNNING)
+        result = DroidCoordinator(return_home_always=True).dispatch(job(JobPhase.COMPLETE, params={}), CellState.READY, MachineState.RUNNING)
         self.assertTrue(result.accepted)
         self.assertEqual(result.action, "RETURN_HOME")
         self.assertIn("always forwarded", result.reason)
 
-    def test_going_home_is_forwarded_whatever_the_cell_and_the_machine_say_except_a_fault(self) -> None:
+    def test_by_default_the_droid_does_not_walk_home_unless_the_cell_is_ready(self) -> None:
         coordinator = DroidCoordinator()
+        self.assertFalse(coordinator.return_home_always)
+        for cell in CellState:
+            with self.subTest(cell=cell):
+                accepted = coordinator.dispatch(job(JobPhase.COMPLETE, params={}), cell, MachineState.IDLE).accepted
+                self.assertEqual(accepted, cell is CellState.READY)
+
+    def test_with_the_switch_on_going_home_is_forwarded_whatever_the_cell_and_the_machine_say_except_a_fault(self) -> None:
+        coordinator = DroidCoordinator(return_home_always=True)
         for cell in CellState:
             for machine in (None, *MachineState):
                 if machine is MachineState.FAULT:
@@ -74,7 +82,7 @@ class ReturnHomeTests(unittest.TestCase):
         self.assertFalse(coordinator.dispatch(job(JobPhase.UNLOAD), CellState.FAULT, MachineState.IDLE).accepted)
 
     def test_a_repeat_of_the_going_home_job_is_forwarded_again(self) -> None:
-        coordinator = DroidCoordinator()
+        coordinator = DroidCoordinator(return_home_always=True)
         payload = job_to_dict(job(JobPhase.COMPLETE, "home-1", {}))
         self.assertTrue(coordinator.handle_message(payload, CellState.READY, MachineState.RUNNING).accepted)
         self.assertTrue(coordinator.handle_message(payload, CellState.READY, MachineState.RUNNING).accepted)
@@ -98,7 +106,7 @@ class ReturnHomeTests(unittest.TestCase):
         guard = GlobalStopGuard(GlobalStopSettings(enabled=True))
         guard.observe(json.dumps({"state": "SAFE_STOP"}).encode())
         session = SimpleNamespace(observed_machine_state=lambda: MachineState.RUNNING)
-        bridge = DroidMqttBridge(DroidCoordinator(), lambda: CellState.READY, session, global_stop=guard)  # type: ignore[arg-type]
+        bridge = DroidMqttBridge(DroidCoordinator(return_home_always=True), lambda: CellState.READY, session, global_stop=guard)  # type: ignore[arg-type]
         body = json.dumps(job_to_dict(job(JobPhase.COMPLETE, "home-2", {}))).encode()
         out = bridge.handle_message(TOPIC_PREFIX + "cmd/job", body)
         self.assertFalse(json.loads(out[0].payload)["allowed"])
@@ -187,7 +195,7 @@ class BridgeTests(unittest.TestCase):
         self.assertTrue(self.send(idle, JobPhase.PROCESS, "k2", same)["allowed"])
 
     def test_going_home_and_aborting_need_no_confirmation(self) -> None:
-        bridge = self.make(self.required(), MachineState.RUNNING)
+        bridge = self.make(self.required())
         self.assertTrue(self.send(bridge, JobPhase.COMPLETE, "h1", params={})["allowed"])
         self.assertTrue(self.send(bridge, JobPhase.ABORT, "a1", params={})["allowed"])
 
@@ -206,7 +214,7 @@ class ServiceTests(unittest.TestCase):
     def test_the_shipped_configuration_is_the_conservative_one(self) -> None:
         config = load_service_config(Path(__file__).resolve().parent.parent / "config" / "bridge.json")
         self.assertTrue(config.policy.confirmation_required)
-        self.assertTrue(config.policy.return_home_always)
+        self.assertFalse(config.policy.return_home_always)
         self.assertEqual(config.policy.confirmation_key_file, "")
 
     def test_bad_policy_values_are_errors(self) -> None:
@@ -264,7 +272,7 @@ class RemoteSwitchTests(unittest.TestCase):
         self.assertTrue(loose.confirmation_required)
 
     def test_going_home_can_be_put_back_through_the_gate_but_not_taken_out_of_it(self) -> None:
-        coordinator = DroidCoordinator()
+        coordinator = DroidCoordinator(return_home_always=True)
         bridge = self.bridge(None, coordinator)
         self.apply(bridge, {"returnHomeAlways": True})
         self.assertTrue(coordinator.return_home_always)

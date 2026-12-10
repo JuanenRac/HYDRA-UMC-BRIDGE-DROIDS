@@ -99,9 +99,14 @@ class ConsultTests(unittest.TestCase):
 
     def test_what_only_brings_it_to_a_safe_state_is_still_forwarded_again(self):
         store = in_doubt_store("home")
-        result = self.make(store).handle_message(message(JobPhase.COMPLETE, key="home"), CellState.READY, MachineState.IDLE)
+        coordinator = DroidCoordinator(store, in_doubt_consult=True, return_home_always=True)
+        result = coordinator.handle_message(message(JobPhase.COMPLETE, key="home"), CellState.READY, MachineState.IDLE)
         self.assertTrue(result.accepted)
         self.assertNotIn("now reports", result.reason)
+
+    def test_by_default_a_repeated_way_home_is_not_walked_again(self):
+        result = self.make(in_doubt_store("home")).handle_message(message(JobPhase.COMPLETE, key="home"), CellState.READY, MachineState.IDLE)
+        self.assertFalse(result.accepted)
 
 
 if __name__ == "__main__":

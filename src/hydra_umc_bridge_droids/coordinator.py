@@ -113,12 +113,13 @@ class DroidCoordinator:
         JobPhase.ABORT: HOLD_POSITION,
     }
 
-    # The actions that reduce risk and are therefore forwarded whatever the state of the cell or of the machine says (the gate is for starting work): holding in place and
-    # going home. A droid that has just placed an object still reports RUNNING, so without this the way home would stay blocked until it reported IDLE, which is the same
-    # rule that BRIDGE-UAV applies to return to launch, land and disarm. Going home is still refused while the global stop of the server is on (see mqtt_transport.py).
+    # The actions that can be forwarded whatever the state of the cell or of the machine says. Holding in place always is. Going home is a walk across the floor, and a
+    # person may be on the way when the cell says SAFE_STOP or INHIBITED, so by default it goes through the same gate as every other movement (cell READY, droid IDLE
+    # or READY). `return_home_always=True` (`policy.return_home_always`) forwards it whatever they say, for a place where nobody can be in the path of the droid.
+    # Going home is refused while the global stop of the server is on in both cases (see mqtt_transport.py).
     SAFE_ACTIONS = frozenset({HOLD_POSITION, RETURN_HOME})
 
-    def __init__(self, store: IdempotencyStore | None = None, *, return_home_always: bool = True, in_doubt_consult: bool | None = None) -> None:
+    def __init__(self, store: IdempotencyStore | None = None, *, return_home_always: bool = False, in_doubt_consult: bool | None = None) -> None:
         # what arrives as a message (handle_message) goes through the shared intake: retained and malformed messages stop there and a repeated idempotency key is not run twice.
         # Without a file-backed store the keys live in memory and are lost at a restart; pass an IdempotencyStore(path) to keep them.
         self._store = store if store is not None else IdempotencyStore()
@@ -182,7 +183,7 @@ class DroidCoordinator:
         # `observed_machine_state` is what the droid reported about itself; the claim written in the job is not a reading, so without it the SDK gate refuses every productive job (fail-closed)
         decision = self._phases.decide(job, cell_state, observed_machine_state)
         if decision.action == self.RETURN_HOME and observed_machine_state is MachineState.FAULT:
-            # going home is a de-escalation that is always forwarded, with one floor: a robot that reports FAULT is not told to walk
+            # one floor under both settings of return_home_always: a robot that reports FAULT is not told to walk
             return DroidDispatch(False, self.RETURN_HOME, "RETURN_HOME refused: the robot reports FAULT; hold position or clear the fault first", code=RETURN_HOME_FAULT)
         if decision.action == "none":
             return DroidDispatch(False, "none", "job phase has no mapped droid action trigger")
@@ -191,8 +192,8 @@ class DroidCoordinator:
     def handle_message(self, payload: Mapping[str, object], cell_state: CellState, observed_machine_state: MachineState | None = None, *, retained: bool = False) -> DroidDispatch:
         """The entry point for a job that arrived as a message: retained and malformed ones are refused, a repeat of an idempotency key is not run a second time.
 
-        The phases whose action only reduces risk (ABORT holds position, COMPLETE goes home) are the exception: they are forwarded again on a repeat, because repeating it is harmless and a first attempt that died half way
-        must not leave the droid walking. The answer given for a key is stored with it.
+        The phases whose action is always forwarded (ABORT holds position, and COMPLETE goes home only with `return_home_always`) are the exception: they are forwarded again on a repeat, because repeating it is harmless
+        and a first attempt that died half way must not leave the droid walking. The answer given for a key is stored with it.
         """
 
         intake = self._intake.accept(payload, retained=retained)
