@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The SDK is pinned to its release 0.8.0.0:** every reference to HYDRA-UMC-SDK in this repository (dependency and workflows) names that tag.
+
 - **The droid no longer walks home while the cell is not ready:** `policy.return_home_always` is now `false` by default (in the code and in `config/bridge.json`), so `COMPLETE` -> `RETURN_HOME` needs a `READY` cell and an `IDLE` or `READY` droid like every other movement. Set it to `true` to forward the way home whatever they report, as before. Tests with doubles; not run on a robot.
 
 - **The settings announced by the server can no longer switch a protection off:** `globalStop` and `cutOnGlobalStop` set to `false` are ignored and said in the log, like `confirmationRequired: false` and `returnHomeAlways: true` already were. Switching a protection off needs the configuration of the host and a restart.
