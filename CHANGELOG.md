@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Deterministic tests of the limits and failures of the waypoint walk and of the pick and place: timeouts and reaches that are boolean, NaN, infinite, zero, negative or too large for a float, the inclusive reach limit, blank or non-text names and object ids, a clock that goes backwards, and sinks that fail. Tests with doubles; not run on a robot.
+
 ### Changed
 
 - The lock of the shared tools records the current text of `tools/status_lights.py` and `tools/universal_readme_check.py`.
