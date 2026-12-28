@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- READMEs: the safety note says which real machines motion commands have moved (a 3D printer and a pick and place machine, not a CNC or a laser).
+
 ### Added
 
 - Deterministic tests of the limits and failures of the waypoint walk and of the pick and place: timeouts and reaches that are boolean, NaN, infinite, zero, negative or too large for a float, the inclusive reach limit, blank or non-text names and object ids, a clock that goes backwards, and sinks that fail. Tests with doubles; not run on a robot.
