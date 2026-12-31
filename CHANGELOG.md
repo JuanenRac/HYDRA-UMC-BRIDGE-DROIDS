@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- READMEs: the number of automated tests is the one of the last run on GitHub (363).
+
 ## [0.2.4] - A failed emergency cut is reported and tried again
 
 ### Fixed
