@@ -383,6 +383,26 @@ class ArmTests(unittest.TestCase):
         self.assertEqual(arm.calls, [])
 
 
+class FailedCutTests(unittest.TestCase):
+    def test_a_cut_that_fails_is_said_and_tried_again_until_it_works(self):
+        session, _robot, parts, _clock = make_session()
+        attempts = []
+
+        def cut():
+            attempts.append(1)
+            if len(attempts) < 3:
+                raise OSError("unreachable")
+
+        parts["estop"].cut = cut
+        self.assertFalse(session.cut("first"))
+        self.assertIn("unreachable", session.cut_error)
+        self.assertFalse(session.cut("second"))
+        self.assertTrue(session.retry_cut())
+        self.assertEqual((len(attempts), session.cut_error, session.cut_reason), (3, "", "first"))
+        self.assertTrue(session.cut("fourth"))
+        self.assertEqual(len(attempts), 3)
+
+
 if __name__ == "__main__":
     unittest.main()
 

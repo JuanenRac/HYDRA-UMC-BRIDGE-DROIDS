@@ -24,6 +24,7 @@ is the one place that imports bosdyn-client. Nothing here has run against a real
 from __future__ import annotations
 
 import json
+import logging
 import math
 import time
 from dataclasses import dataclass, field, fields
@@ -57,6 +58,8 @@ class SpotPowerHandle(Protocol):
 class SpotStateReader(Protocol):
     def get_robot_state(self) -> Mapping[str, object]: ...
 
+
+_LOG = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class SpotSessionConfig:
@@ -153,6 +156,7 @@ class SpotSession:
     on_cut: Callable[[str], None] | None = None
     ready: bool = field(default=False, init=False)
     cut_reason: str = field(default="", init=False)
+    cut_error: str = field(default="", init=False)  # why the last attempt to stop the check-in failed; "" once it worked
     _last_state: Mapping[str, object] | None = field(default=None, init=False, repr=False)
     _last_state_at: float = field(default=0.0, init=False, repr=False)
     _link_down_since: float | None = field(default=None, init=False, repr=False)
@@ -333,18 +337,34 @@ class SpotSession:
         self.ready = False
         return SessionResult(True, "closed", tuple(steps))
 
-    def cut(self, reason: str) -> None:
-        """Cut the robot from outside the session (a global stop, a zone violation): the e-stop endpoint stops being checked in and the session is no longer ready."""
+    def cut(self, reason: str) -> bool:
+        """Cut the robot from outside the session (a global stop, a zone violation): the e-stop endpoint stops being checked in and the session is no longer ready.
+
+        False when the endpoint could not be stopped; a later call, and `retry_cut` on every round of the session, try again."""
         if not self.cut_reason:
             self._cut(reason)
+            return not self.cut_error
+        return self.retry_cut()
+
+    def retry_cut(self) -> bool:
+        """Try again a cut that failed. True when there is nothing left to do."""
+        if self.cut_error:
+            self._stop_check_in()
+        return not self.cut_error
+
+    def _stop_check_in(self) -> None:
+        try:
+            self.estop.cut()
+        except Exception as error:  # noqa: BLE001 - kept, said to whoever asked and tried again
+            self.cut_error = f"{type(error).__name__}: {error}"
+            _LOG.error("the e-stop endpoint could not be stopped: %s", self.cut_error)
+        else:
+            self.cut_error = ""
 
     def _cut(self, reason: str) -> None:
         self.cut_reason = reason
         self.ready = False
-        try:
-            self.estop.cut()
-        except Exception:
-            pass  # the e-stop endpoint stops being checked in; the robot's own timeout cuts it
+        self._stop_check_in()
         if self.on_cut is not None:
             try:
                 self.on_cut(reason)
