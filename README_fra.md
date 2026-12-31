@@ -224,7 +224,7 @@ HYDRA-UMC-BRIDGE-DROIDS/
 │   ├── spot_graphnav.py           aller à un point nommé de la carte enregistrée ; retour à la base
 │   ├── spot_manipulation.py       bras : saisir un objet détecté, le poser à portée
 │   └── spot_transport.py          commandes Spot via bosdyn-client : hold, sit, stand, walk_to
-├── tests/                         317 tests, avec un émulateur de Spot à la forme de bosdyn
+├── tests/                         363 tests, avec un émulateur de Spot à la forme de bosdyn
 ├── docs/                          guide du bridge
 ├── config/                        valeurs de session du Spot
 ├── tools/                         exécuteur de build et de tests, montée de version, validateur CI, générateurs et vérifications des README et des images

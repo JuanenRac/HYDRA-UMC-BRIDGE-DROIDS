@@ -224,7 +224,7 @@ HYDRA-UMC-BRIDGE-DROIDS/
 │   ├── spot_graphnav.py           前往已录制地图中的命名路点；返回起点
 │   ├── spot_manipulation.py       机械臂：抓取已检测到的物体，在可达范围内放置
 │   └── spot_transport.py          通过 bosdyn-client 向 Spot 发命令：hold、sit、stand、walk_to
-├── tests/                         317 项测试（含 bosdyn 形态的 Spot 模拟器）
+├── tests/                         363 项测试（含 bosdyn 形态的 Spot 模拟器）
 ├── docs/                          桥接指南
 ├── config/                        Spot 会话参数
 ├── tools/                         构建与测试运行器、版本提升、CI 校验、README 与图片的生成和检查
