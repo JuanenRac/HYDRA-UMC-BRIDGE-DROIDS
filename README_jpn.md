@@ -224,7 +224,7 @@ HYDRA-UMC-BRIDGE-DROIDS/
 │   ├── spot_graphnav.py           記録済み地図の名前付きウェイポイントへ移動、ホームへ帰還
 │   ├── spot_manipulation.py       アーム：検出した物体をつかむ、届く範囲に置く
 │   └── spot_transport.py          bosdyn-client 経由の Spot コマンド：hold・sit・stand・walk_to
-├── tests/                         317 件（bosdyn 形式の Spot エミュレーター付き）
+├── tests/                         363 件（bosdyn 形式の Spot エミュレーター付き）
 ├── docs/                          ブリッジガイド
 ├── config/                        Spot のセッション値
 ├── tools/                         ビルド・テスト実行、バージョン引き上げ、CI 検証、README と図の生成・検査
