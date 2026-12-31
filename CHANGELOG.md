@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.4] - A failed emergency cut is reported and tried again
+
 ### Fixed
 
 - **An emergency cut that fails is no longer answered as executed:** `cmd/estop` says `executed: false` with the error, and the cut is tried again on every new request and on every round of the session until it works.
