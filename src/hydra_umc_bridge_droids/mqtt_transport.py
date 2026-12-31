@@ -232,8 +232,10 @@ class DroidMqttBridge:
             if session is None:
                 body = {"allowed": False, "executed": False, "reason": "no robot session to cut"}
             else:
-                session.cut("cut by an operator request over MQTT")
-                body = {"allowed": True, "executed": True, "reason": session.cut_reason}
+                if session.cut("cut by an operator request over MQTT"):
+                    body = {"allowed": True, "executed": True, "reason": session.cut_reason}
+                else:
+                    body = {"allowed": True, "executed": False, "reason": f"the cut failed and is tried again ({session.cut_error}); use the physical e-stop"}
             return [MqttPublish(result, json.dumps(body), qos=RESULT_QOS), MqttPublish(STATE_TOPIC, self.state_payload(), retain=True)]
         return []
 
@@ -354,6 +356,7 @@ def run_forever(
             while not stop.wait(interval):
                 if client_holder and broker_watch.check(bool(client_holder[0].is_connected()), time.monotonic()):  # type: ignore[attr-defined]
                     session.cut("broker lost")
+                session.retry_cut()
                 if session.ready:
                     session.tick()
                 bridge.publish_state_if_changed()  # a link lost without a cut, or a state not yet published after a reconnect

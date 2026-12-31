@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **An emergency cut that fails is no longer answered as executed:** `cmd/estop` says `executed: false` with the error, and the cut is tried again on every new request and on every round of the session until it works.
+
 - READMEs: the safety note says which real machines motion commands have moved (a 3D printer and a pick and place machine, not a CNC or a laser).
 
 ### Added
