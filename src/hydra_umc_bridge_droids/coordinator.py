@@ -22,6 +22,7 @@ from typing import Mapping
 
 from hydra_umc_sdk.bridge_contract import BridgeJob, CellState, JobPhase, MachineState
 from hydra_umc_sdk.job_intake import IdempotencyStore, JobIntake
+from hydra_umc_sdk.signed_commands import CommandVerifier
 from hydra_umc_sdk.phase_coordinator import PhaseCoordinator
 from hydra_umc_bridge_droids.finite import is_finite
 
@@ -126,7 +127,7 @@ class DroidCoordinator:
         # a repeated key whose first attempt left no answer is refused, or (HYDRA_UMC_DROIDS_IN_DOUBT_CONSULT=1, off by default) answered with what the droid reports now; it is never run again
         consult = in_doubt_consult if in_doubt_consult is not None else os.environ.get(IN_DOUBT_CONSULT_ENVIRONMENT, "").strip() == "1"
         self._observed_now: MachineState | None = None
-        self._intake = JobIntake(self._store, in_doubt_policy="consult" if consult else "refuse", status_query=self._report_for_job_in_doubt)
+        self._intake = JobIntake(self._store, CommandVerifier.from_environment("DROIDS"), in_doubt_policy="consult" if consult else "refuse", status_query=self._report_for_job_in_doubt)
         # the table of phases, the required parameters, the gate and the standalone requests are the shared coordinator of the SDK;
         # what this class keeps is what is specific to a droid: the meaning of its parameters
         self._phases = self._make_phases(return_home_always)
@@ -196,7 +197,7 @@ class DroidCoordinator:
         and a first attempt that died half way must not leave the droid walking. The answer given for a key is stored with it.
         """
 
-        intake = self._intake.accept(payload, retained=retained)
+        intake = self._intake.accept(payload, retained=retained, topic="hydra/bridges/droids/cmd/job")
         if intake.job is None:
             return DroidDispatch(False, "none", intake.reason)
         job = intake.job

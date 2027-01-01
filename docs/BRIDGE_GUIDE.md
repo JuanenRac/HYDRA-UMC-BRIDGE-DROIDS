@@ -55,6 +55,10 @@ The state the gate trusts comes from the `RobotState` of the robot: an e-stop re
 
 A job key is handled once. When a key was claimed but no answer was stored (the bridge stopped between the claim and the answer), the repeat of that key is refused with a reason that says the key was already handled and no answer was stored for it, and the action is never sent again. With `HYDRA_UMC_DROIDS_IN_DOUBT_CONSULT=1` (default off) the coordinator instead answers the repeat with the state the droid reported with that repeat (`observed_machine_state`, which the MQTT bridge reads from the Spot session): the answer names it, the reading is stored under the key, and a further repeat gets the same answer. It is a reading, not a decision: the gate is not asked again, nothing is sent and the repeat is never accepted. A repeat that comes with no reported state stays refused. Actions that only reduce risk (hold position, go home) are still forwarded again, with or without the switch. Exercised with a scripted state only.
 
+## Signed commands
+
+Off by default. With `HYDRA_UMC_DROIDS_SIGNED_COMMANDS=yes` every `cmd/job` (an ABORT too) must carry a signature and an expiry, as `docs/BRIDGE_CONTRACT.md` of HYDRA-UMC-SDK describes; the key is in `HYDRA_UMC_DROIDS_COMMAND_KEY_FILE` (at least 32 characters, mode 600), and `HYDRA_UMC_DROIDS_COMMAND_MAX_SKEW_MS` and `HYDRA_UMC_DROIDS_COMMAND_MAX_EXPIRES_MS` set the limits. Without a usable key the bridge does not start. Whoever sends jobs has to sign them before this is switched on.
+
 ## Hardware acceptance gate
 
 Before deploying an adapter: select the real transport (Wi-Fi/BT/4G-5G) and its authentication, document the droid's own command interface and every action trigger's real parameter mapping, bind authenticated droid identity, verify stale/disconnected-state behavior, test `HOLD_POSITION` independently as a real safe fallback (the stop command is implemented; the E-Stop keep-alive it should sit beside is not), and perform bench validation before any occupied-space test. The droid's own onboard controller remains responsible for balance and motion safety.
