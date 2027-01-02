@@ -16,7 +16,7 @@ Topics (under the `hydra/bridges/<name>/...` convention of the broker):
 
   hydra/bridges/droids/settings           -> retained, from the server: the switches of Server Admin (only listened to when HYDRA_UMC_DROIDS_REMOTE_SETTINGS=1)
 
-The global stop is the shared one of the SDK (`hydra_umc_sdk.global_stop`, off by default). While it is on and the server announces `SAFE_STOP`, a job is refused
+The global stop is the shared one of the SDK (`hydra_umc_sdk.global_stop`, followed unless `HYDRA_UMC_DROIDS_GLOBAL_STOP` says 0, false, no or off). While it is on and the server announces `SAFE_STOP`, a job is refused
 (an abort is let through) and, when `cut_on_global_stop` is true in the session configuration (the default), the Spot session is cut at the moment of the announcement:
 the keep-alive of the software e-stop ends, which is what stops a Spot whose bridge is no longer allowed to move it. The robot is not brought back by `READY`: a cut
 session is started again by the operator (a new bring-up).
@@ -37,7 +37,7 @@ from typing import Callable
 from hydra_umc_sdk.bridge_contract import CellState, MachineState
 from hydra_umc_sdk.bridge_transport import BridgeHardening, MqttPublish, hardening_from_environment, open_bridge_client
 from hydra_umc_sdk.bridge_transport import MessageDispatcher as SharedMessageDispatcher
-from hydra_umc_sdk.global_stop import STATE_READY, GlobalStopGuard, GlobalStopSettings
+from hydra_umc_sdk.global_stop import STATE_READY, GlobalStopGuard, GlobalStopSettings, settings_from_environment
 
 from .coordinator import DroidCoordinator
 from .droid_policy import DroidPolicy
@@ -48,6 +48,15 @@ TOPIC_PREFIX = "hydra/bridges/droids/"
 AVAILABILITY_TOPIC = f"{TOPIC_PREFIX}availability"
 STATE_TOPIC = f"{TOPIC_PREFIX}state"
 GLOBAL_STOP_ENVIRONMENT_NAME = "DROIDS"
+
+# Obeying the global stop is the factory setting: a host switches it off with one of these words in HYDRA_UMC_DROIDS_GLOBAL_STOP.
+GLOBAL_STOP_OFF_WORDS = frozenset({"0", "false", "no", "off"})
+
+
+def global_stop_settings_from_environment() -> GlobalStopSettings:
+    """The `HYDRA_UMC_DROIDS_GLOBAL_STOP*` switches of the host, with the stop obeyed unless the first one says 0, false, no or off."""
+    value = os.environ.get(f"HYDRA_UMC_{GLOBAL_STOP_ENVIRONMENT_NAME}_GLOBAL_STOP", "").strip().lower()
+    return dataclasses.replace(settings_from_environment(GLOBAL_STOP_ENVIRONMENT_NAME), enabled=value not in GLOBAL_STOP_OFF_WORDS)
 MAX_PAYLOAD_BYTES = 16 * 1024
 RESULT_QOS = 1
 STOP_VERBS = frozenset({"cmd/hold", "cmd/estop", "cmd/stop"})
@@ -99,7 +108,7 @@ class DroidMqttBridge:
         elif global_stop is not None:
             self.global_stop = GlobalStopGuard(global_stop)
         else:
-            self.global_stop = GlobalStopGuard.from_environment(GLOBAL_STOP_ENVIRONMENT_NAME)
+            self.global_stop = GlobalStopGuard(global_stop_settings_from_environment())
         # the retained settings are followed only when the host allows them AND holds the key that signs them (settings_verifier); an unsigned message never counts
         wanted = remote_settings_allowed() if remote_settings is None else bool(remote_settings)
         self.settings_verifier = (settings_verifier if settings_verifier is not None else SettingsVerifier.from_environment()) if wanted else None
@@ -334,6 +343,7 @@ def _on_connected(bridge: DroidMqttBridge):
         if bridge.global_stop.enabled:
             client.subscribe(bridge.global_stop.topic, qos=1)  # type: ignore[attr-defined]
 
+    on_connected.before_commands = bridge.global_stop.enabled  # type: ignore[attr-defined]  # a retained stop is read before any command
     return on_connected
 
 
