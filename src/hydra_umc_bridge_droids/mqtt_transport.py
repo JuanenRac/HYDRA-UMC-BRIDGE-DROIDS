@@ -29,6 +29,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import logging
+import os
 import threading
 import time
 from typing import Callable
@@ -49,7 +50,10 @@ STATE_TOPIC = f"{TOPIC_PREFIX}state"
 GLOBAL_STOP_ENVIRONMENT_NAME = "DROIDS"
 MAX_PAYLOAD_BYTES = 16 * 1024
 RESULT_QOS = 1
-STOP_VERBS = frozenset({"cmd/hold", "cmd/estop"})
+STOP_VERBS = frozenset({"cmd/hold", "cmd/estop", "cmd/stop"})
+# the names every bridge answers to (the server sends them). "stop" cuts the robot only when the host asked for it with this variable set to "estop": a cut is drastic
+STOP_ACTION_ENVIRONMENT = "HYDRA_UMC_DROIDS_STOP_ACTION"
+HOLD_NOT_SENT = "nothing was sent to the robot: this service cannot make it hold; use cmd/estop or the physical e-stop"
 MOVING_VERBS: frozenset[str] = frozenset()  # nothing here moves on its own: a job only asks the gate, and the stops are never refused
 
 _LOG = logging.getLogger(__name__)
@@ -223,9 +227,14 @@ class DroidMqttBridge:
             return [MqttPublish(STATE_TOPIC, self.state_payload(), retain=True)]
         if suffix == "cmd/job":
             return [MqttPublish(result, json.dumps(self._job_answer(payload)), qos=RESULT_QOS)]
-        if suffix == "cmd/hold":
-            # hold position is a de-escalation and is never gated; the answer says it only names the trigger
-            body = {"allowed": True, "executed": False, "action": DroidCoordinator.HOLD_POSITION, "mode": "plan-only", "reason": "hold position requested"}
+        if suffix == "cmd/stop" and os.environ.get(STOP_ACTION_ENVIRONMENT, "").strip() == "estop":
+            return [MqttPublish(result, publish.payload, publish.retain, publish.qos) if publish.topic == f"{TOPIC_PREFIX}cmd/estop/result" else publish for publish in self._dispatch("cmd/estop", payload)]
+        if suffix in {"cmd/pause", "cmd/resume"}:
+            body = {"allowed": False, "executed": False, "reason": f"this bridge cannot {suffix[4:]} the robot; cmd/estop cuts it"}
+            return [MqttPublish(result, json.dumps(body), qos=RESULT_QOS)]
+        if suffix in {"cmd/hold", "cmd/stop"}:
+            # nothing here reaches the robot with a hold, so the answer must not read as if it had
+            body = {"allowed": False, "executed": False, "action": DroidCoordinator.HOLD_POSITION, "mode": "plan-only", "reason": HOLD_NOT_SENT}
             return [MqttPublish(result, json.dumps(body), qos=RESULT_QOS)]
         if suffix == "cmd/estop":
             session = self.session
@@ -264,7 +273,7 @@ class DroidMqttBridge:
             **said,
             "allowed": dispatch.accepted,
             "action": dispatch.action,
-            "reason": dispatch.reason,
+            "reason": HOLD_NOT_SENT if dispatch.accepted and dispatch.action == DroidCoordinator.HOLD_POSITION else dispatch.reason,
             "mode": dispatch.mode,
             "parameters": dict(dispatch.parameters),
             "executed": False,

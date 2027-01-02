@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A hold that reaches nothing says so:** `cmd/hold`, `cmd/stop` and an accepted ABORT answer that nothing was sent to the robot and point to `cmd/estop`; before, they read as a hold that had been asked. `HYDRA_UMC_DROIDS_STOP_ACTION=estop` makes `cmd/stop` cut the robot (off by default); `cmd/pause` and `cmd/resume` are refused.
+- **Change of behaviour: no source of the cell state means INHIBITED**, not READY. `policy.ready_without_cell_source = true` keeps the old behaviour.
+- **A configuration file that does not exist is an error** when a path was given, and a warning for the default one.
+- **The robot session is closed when the service stops** (SIGTERM included): motors off, lease given back. Tested with a fake session, never with a robot.
+- `policy.state_file` keeps the idempotency keys across restarts (empty by default).
 - **A stop that arrives late still stops:** with signed commands on, an ABORT whose signature is good is acted on even after it has expired, and each one is logged as a warning that starts with `AUDIT`; any other expired job and a bad signature are refused as before. This comes with the SDK release 0.8.0.4: every reference to HYDRA-UMC-SDK in this repository names the tag v0.8.0.4. Tested with fakes, never with a machine.
 - **The signed commands switch is obeyed:** with `HYDRA_UMC_DROIDS_SIGNED_COMMANDS=yes` every `cmd/job` must be signed with the key in `HYDRA_UMC_DROIDS_COMMAND_KEY_FILE`, and without a usable key the bridge does not start. Before, the switch was accepted and unsigned jobs still ran. It stays off by default.
 - Repository structure: the number of automated tests shown in the tree and in the picture is the current one (366).

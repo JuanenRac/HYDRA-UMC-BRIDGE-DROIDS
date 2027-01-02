@@ -24,9 +24,9 @@ def build(environment):
 
 
 class CellSourceTests(unittest.TestCase):
-    def test_without_a_source_the_cell_is_ready_as_before(self):
+    def test_without_a_source_the_cell_is_inhibited(self):
         bridge = build({})
-        self.assertIs(bridge._cell_state(), CellState.READY)
+        self.assertIs(bridge._cell_state(), CellState.INHIBITED)
         self.assertEqual(bridge.cell_source, "none")
 
     def test_a_source_decides(self):

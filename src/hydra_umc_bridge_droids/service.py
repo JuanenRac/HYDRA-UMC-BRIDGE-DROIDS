@@ -17,13 +17,16 @@ import argparse
 import json
 import logging
 import os
+import signal
 import sys
+import threading
 from collections.abc import Sequence
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 from hydra_umc_sdk.bridge_contract import CellState
 from hydra_umc_sdk.cell_state_source import CellStateSource, CellStateSourceError, config_from_environment
+from hydra_umc_sdk.job_intake import IdempotencyStore
 
 from .coordinator import DroidCoordinator
 from .droid_policy import DroidPolicy
@@ -68,6 +71,10 @@ class PolicyConfig:
     confirmation_max_clock_skew_s: float = 5.0
     # false (the default): going home is a walk and goes through the gate like any other movement; true forwards it whatever the cell and the machine report
     return_home_always: bool = False
+    # false (the default): with no source of the cell state the cell is INHIBITED; true reads it as READY
+    ready_without_cell_source: bool = False
+    # the file that keeps the idempotency keys across restarts; empty keeps them in memory
+    state_file: str = ""
 
 
 @dataclass(frozen=True)
@@ -161,15 +168,21 @@ def build_bridge(config: ServiceConfig, session_config: SpotSessionConfig) -> Dr
         # without a robot the bridge only gates and the job carries its own machine state; with one, a cut session means the cell is faulted
         if session is not None and not session.ready:
             return CellState.FAULT
-        return CellState(reader.read()) if reader is not None else CellState.READY
+        if reader is not None:
+            return CellState(reader.read())
+        return CellState.READY if config.policy.ready_without_cell_source else CellState.INHIBITED
 
     policy = config.policy
     verifier = None
     if policy.confirmation_required and policy.confirmation_key_file.strip():
         verifier = ConfirmationVerifier(load_key(policy.confirmation_key_file), max_ttl_s=policy.confirmation_max_ttl_s, max_clock_skew_s=policy.confirmation_max_clock_skew_s)
-    bridge = DroidMqttBridge(DroidCoordinator(return_home_always=policy.return_home_always), cell_state, session, policy=DroidPolicy(policy.confirmation_required, verifier))
+    bridge = DroidMqttBridge(DroidCoordinator(IdempotencyStore(policy.state_file) if policy.state_file.strip() else None, return_home_always=policy.return_home_always), cell_state, session, policy=DroidPolicy(policy.confirmation_required, verifier))
     bridge.cell_source = source.source if source is not None else "none"
     return bridge
+
+
+def _on_terminate(signum: int, frame: object) -> None:
+    raise SystemExit(0)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -179,6 +192,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     try:
+        if not Path(args.config).is_file():
+            if args.config != DEFAULT_CONFIG_PATH:
+                raise ConfigError(f"the configuration file {args.config} does not exist")
+            _LOG.warning("no configuration file at %s: starting with the defaults, without a robot", args.config)
         config = load_service_config(args.config)
         session_config = load_session_config(config.session_config)
         password = _read_secret(config.mqtt.password_file, "MQTT password") if config.mqtt.password_file else None
@@ -193,6 +210,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"hydra-umc-bridge-droids: {error}", file=sys.stderr)
         return 3
     mqtt = config.mqtt
+    if threading.current_thread() is threading.main_thread():
+        signal.signal(signal.SIGTERM, _on_terminate)  # how systemd stops a service: leave through the `finally` below
     # Restart=on-failure: a non-zero exit when the loop ends brings the service back
     try:
         run_forever(
@@ -208,6 +227,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     except Exception:  # noqa: BLE001
         _LOG.exception("the bridge stopped")
         return 1
+    finally:
+        session = getattr(bridge, "session", None)
+        if session is not None:
+            closed = session.shutdown()  # motors off and the lease given back, never raises
+            _LOG.info("robot session closed: %s", ", ".join(closed.steps))
     return 1
 
 
