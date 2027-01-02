@@ -41,7 +41,7 @@ def verifier(key=KEY, now_ms=NOW_MS):
 
 
 def make_bridge(remote, global_stop=False, config=None, key=KEY):
-    session, _, _, _ = make_session(config)
+    session, _, _, _ = make_session(config or SpotSessionConfig(cut_on_global_stop=True))
     assert session.bring_up().ok
     bridge = DroidMqttBridge(
         DroidCoordinator(), lambda: CellState.READY, session, global_stop=GlobalStopGuard(GlobalStopSettings(enabled=global_stop)), remote_settings=remote, settings_verifier=verifier(key)

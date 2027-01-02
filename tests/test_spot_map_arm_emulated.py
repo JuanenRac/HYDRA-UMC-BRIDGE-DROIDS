@@ -117,7 +117,7 @@ class GraphNavScenarioTests(unittest.TestCase):
     def test_a_global_stop_announced_during_the_walk_cuts_the_robot(self):
         robot = standing_robot()
         parts = dict(estop=CuttingEstop(robot), lease=FakeLease(), power=FakePower(robot), state=FakeState(robot))
-        session = SpotSession(parts["estop"], parts["lease"], parts["power"], parts["state"], SpotSessionConfig(), Clock())
+        session = SpotSession(parts["estop"], parts["lease"], parts["power"], parts["state"], SpotSessionConfig(cut_on_global_stop=True), Clock())
         self.assertTrue(session.bring_up().ok)
         guard = GlobalStopGuard(GlobalStopSettings(enabled=True))
         bridge = DroidMqttBridge(DroidCoordinator(), lambda: CellState.READY, session, global_stop=guard)

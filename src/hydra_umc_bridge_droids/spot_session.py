@@ -71,7 +71,7 @@ class SpotSessionConfig:
     max_state_age_s: float = 5.0
     power_on_after_bring_up: bool = False
     home_waypoint: str = "home"
-    cut_on_global_stop: bool = True
+    cut_on_global_stop: bool = False  # ending the software e-stop cuts the motors: a standing robot can fall, so it is asked for
     tick_interval_s: float = 2.0
     cut_on_link_loss: bool = False
     max_link_loss_s: float = 10.0

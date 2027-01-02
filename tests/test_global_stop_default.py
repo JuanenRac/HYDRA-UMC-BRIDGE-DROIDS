@@ -17,11 +17,12 @@ from unittest import mock
 from hydra_umc_sdk.bridge_contract import BridgeJob, CellState, JobPhase, MachineState, job_to_dict
 from hydra_umc_sdk.global_stop import DEFAULT_TOPIC
 
-from hydra_umc_bridge_droids import DroidCoordinator
+from hydra_umc_bridge_droids import DroidCoordinator, SpotSessionConfig
 from hydra_umc_bridge_droids.mqtt_transport import TOPIC_PREFIX, DroidMqttBridge, _on_connected, global_stop_settings_from_environment
 
 ENVIRONMENT = "HYDRA_UMC_DROIDS_GLOBAL_STOP"
 SAFE_STOP = json.dumps({"state": "SAFE_STOP"}).encode()
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def from_environment(value):
@@ -46,6 +47,23 @@ class FactorySwitchTests(unittest.TestCase):
         for value in ("0", "false", "no", "off", " OFF ", "False"):
             with self.subTest(value=value):
                 self.assertFalse(from_environment(value).enabled)
+
+
+class FactoryCutTests(unittest.TestCase):
+    def test_the_session_is_not_cut_as_it_comes(self) -> None:
+        self.assertFalse(SpotSessionConfig().cut_on_global_stop)
+        with open(os.path.join(ROOT, "config", "spot_session.json"), encoding="utf-8") as handle:
+            self.assertIs(json.load(handle)["cut_on_global_stop"], False)
+
+    def test_a_stop_refuses_jobs_and_leaves_the_session_up(self) -> None:
+        session = Session()
+        session.config = SpotSessionConfig()
+        bridge = default_bridge(session)
+        bridge.note_global_stop(SAFE_STOP)
+        self.assertEqual(session.cuts, [])
+        job = BridgeJob("job-2", "key-2", "droid-1", JobPhase.PROCESS, MachineState.IDLE, {})
+        out = bridge.handle_message(TOPIC_PREFIX + "cmd/job", json.dumps(job_to_dict(job)).encode())
+        self.assertFalse(json.loads(out[0].payload)["allowed"])
 
 
 class Session:
