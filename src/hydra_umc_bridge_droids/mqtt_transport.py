@@ -17,7 +17,7 @@ Topics (under the `hydra/bridges/<name>/...` convention of the broker):
   hydra/bridges/droids/settings           -> retained, from the server: the switches of Server Admin (only listened to when HYDRA_UMC_DROIDS_REMOTE_SETTINGS=1)
 
 The global stop is the shared one of the SDK (`hydra_umc_sdk.global_stop`, followed unless `HYDRA_UMC_DROIDS_GLOBAL_STOP` says 0, false, no or off). While it is on and the server announces `SAFE_STOP`, a job is refused
-(an abort is let through) and, when `cut_on_global_stop` is true in the session configuration (the default), the Spot session is cut at the moment of the announcement:
+(an abort is let through). The Spot session is not cut as it comes. With `cut_on_global_stop` true in the session configuration it is cut at the moment of the announcement:
 the keep-alive of the software e-stop ends, which is what stops a Spot whose bridge is no longer allowed to move it. The robot is not brought back by `READY`: a cut
 session is started again by the operator (a new bring-up).
 

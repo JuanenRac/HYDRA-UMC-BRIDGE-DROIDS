@@ -12,7 +12,7 @@ import unittest
 from hydra_umc_sdk.bridge_contract import CellState
 from hydra_umc_sdk.global_stop import GlobalStopGuard, GlobalStopSettings
 
-from hydra_umc_bridge_droids import DroidCoordinator
+from hydra_umc_bridge_droids import DroidCoordinator, SpotSessionConfig
 from hydra_umc_bridge_droids.mqtt_transport import STATE_TOPIC, DroidMqttBridge
 
 from test_spot_session import make_session
@@ -21,7 +21,7 @@ from test_spot_session import make_session
 def make_bridge(with_session=True):
     session = None
     if with_session:
-        session, _, _, _ = make_session()
+        session, _, _, _ = make_session(SpotSessionConfig(cut_on_global_stop=True))
         assert session.bring_up().ok
     bridge = DroidMqttBridge(DroidCoordinator(), lambda: CellState.READY, session, global_stop=GlobalStopGuard(GlobalStopSettings(enabled=True)))
     sent: list[tuple[str, dict]] = []

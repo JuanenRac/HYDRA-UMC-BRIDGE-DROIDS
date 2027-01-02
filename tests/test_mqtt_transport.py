@@ -28,7 +28,7 @@ def job(phase="PREPARE", key="k1", **parameters):
 def make_bridge(enabled=True, config=None, with_session=True, cell=CellState.READY):
     session = None
     if with_session:
-        session, _, parts, _ = make_session(config)
+        session, _, parts, _ = make_session(config or SpotSessionConfig(cut_on_global_stop=True))
         assert session.bring_up().ok
     guard = GlobalStopGuard(GlobalStopSettings(enabled=enabled))
     bridge = DroidMqttBridge(DroidCoordinator(), lambda: cell, session, global_stop=guard)
