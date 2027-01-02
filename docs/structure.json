@@ -117,14 +117,14 @@
         {
           "name": "tests/",
           "desc": {
-            "en": "363 tests, with a bosdyn-shaped Spot emulator",
-            "es": "363 pruebas, con un emulador de Spot con la forma de bosdyn",
-            "de": "363 Tests, mit einem bosdyn-förmigen Spot-Emulator",
-            "fr": "363 tests, avec un émulateur de Spot à la forme de bosdyn",
-            "it": "363 test, con un emulatore di Spot con la forma di bosdyn",
-            "ja": "363 件（bosdyn 形式の Spot エミュレーター付き）",
-            "zh": "363 项测试（含 bosdyn 形态的 Spot 模拟器）",
-            "pt": "363 testes, com um emulador de Spot com a forma do bosdyn"
+            "en": "366 tests, with a bosdyn-shaped Spot emulator",
+            "es": "366 pruebas, con un emulador de Spot con la forma de bosdyn",
+            "de": "366 Tests, mit einem bosdyn-förmigen Spot-Emulator",
+            "fr": "366 tests, avec un émulateur de Spot à la forme de bosdyn",
+            "it": "366 test, con un emulatore di Spot con la forma di bosdyn",
+            "ja": "366 件（bosdyn 形式の Spot エミュレーター付き）",
+            "zh": "366 项测试（含 bosdyn 形态的 Spot 模拟器）",
+            "pt": "366 testes, com um emulador de Spot com a forma do bosdyn"
           }
         },
         {
