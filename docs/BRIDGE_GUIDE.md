@@ -67,6 +67,10 @@ Off by default. With `HYDRA_UMC_DROIDS_SIGNED_COMMANDS=yes` every `cmd/job` (an 
 
 Before deploying an adapter: select the real transport (Wi-Fi/BT/4G-5G) and its authentication, document the droid's own command interface and every action trigger's real parameter mapping, bind authenticated droid identity, verify stale/disconnected-state behavior, test `HOLD_POSITION` independently as a real safe fallback (the stop command is implemented; the E-Stop keep-alive it should sit beside is not), and perform bench validation before any occupied-space test. The droid's own onboard controller remains responsible for balance and motion safety.
 
+## Following the global stop
+
+The server can announce a global stop on `<mqtt prefix>/safety/estop` (a retained `SafetyState` message: `SAFE_STOP`, later `READY`). This bridge follows it as it comes; `HYDRA_UMC_DROIDS_GLOBAL_STOP` set to `0`, `false`, `no` or `off` switches that off, and then it does not even subscribe to the topic. The server announces the stop only when its own switch for it is on (off by default): where nothing is announced nothing is refused, unless the strict switch is on. With the access list of the broker on, the user of this bridge must also be allowed to subscribe to `hydra/swarm/safety/estop`. Not tried with a real robot. While the stop is announced a job is refused (an abort is let through) and, with `cut_on_global_stop` true in `config/spot_session.json` (the default), a configured Spot session is cut: its software e-stop endpoint stops. Check what that does to your robot when it is standing before you rely on it.
+
 ## Signed release of the global stop
 
 `HYDRA_UMC_DROIDS_GLOBAL_STOP_KEY_FILE` (not set by default): the file of the key the server signs the announcement with (at least 32 characters, mode 600). Every `SAFE_STOP` is obeyed as before, and only a signed `READY` newer than the last signed announcement ends a stop; the bridge does not start if the file cannot be used.

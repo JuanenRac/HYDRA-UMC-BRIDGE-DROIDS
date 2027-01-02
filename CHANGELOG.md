@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Obeying the global stop is now the factory setting:** the bridge follows the announcement of the server without being asked; `HYDRA_UMC_DROIDS_GLOBAL_STOP` set to `0`, `false`, `no` or `off` switches it off. With `cut_on_global_stop` true (the default) an announced stop now cuts a configured Spot session: check what that does to a standing robot. Where no stop is announced nothing is refused (unless the strict switch is on); a warning in the log says the state of the stop is unknown. With the access list of the broker on, allow the user of the bridge to subscribe to `hydra/swarm/safety/estop`. Not tried with a real robot.
 - **A hold that reaches nothing says so:** `cmd/hold`, `cmd/stop` and an accepted ABORT answer that nothing was sent to the robot and point to `cmd/estop`; before, they read as a hold that had been asked. `HYDRA_UMC_DROIDS_STOP_ACTION=estop` makes `cmd/stop` cut the robot (off by default); `cmd/pause` and `cmd/resume` are refused.
 - **Change of behaviour: no source of the cell state means INHIBITED**, not READY. `policy.ready_without_cell_source = true` keeps the old behaviour.
 - **A configuration file that does not exist is an error** when a path was given, and a warning for the default one.
