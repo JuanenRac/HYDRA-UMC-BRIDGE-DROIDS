@@ -82,7 +82,9 @@ class RoutingTests(unittest.TestCase):
     def test_hold_is_never_gated(self):
         bridge, _ = make_bridge(cell=CellState.SAFE_STOP)
         bridge.note_global_stop(b'{"state":"SAFE_STOP"}')
-        self.assertTrue(answer(bridge.handle_message(TOPIC_PREFIX + "cmd/hold", b""))["allowed"])
+        said = answer(bridge.handle_message(TOPIC_PREFIX + "cmd/hold", b""))
+        self.assertFalse(said["allowed"])  # it reaches no robot, and says so instead of naming the global stop
+        self.assertIn("cmd/estop", said["reason"])
 
 
 class GlobalStopTests(unittest.TestCase):
